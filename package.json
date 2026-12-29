@@ -1,6 +1,6 @@
 {
   "name": "pi-env-inject",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "type": "module",
   "description": "Inject secrets into Pi's process environment from the TUI without exposing values to the LLM",
   "license": "MIT",
