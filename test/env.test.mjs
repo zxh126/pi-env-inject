@@ -114,6 +114,43 @@ test("/env rejects unknown subcommand and extra args", async () => {
 	assert.match(notices.at(-1).text, /用法: \/env unset/);
 });
 
+test("/env rejects dangerous subprocess env vars and hook returns false", async () => {
+	const { commands } = makePi();
+	const notices = [];
+	const origPath = process.env.PATH;
+	let prompted = false;
+	const ctx = makeCtx(notices, async () => {
+		prompted = true;
+		return "x";
+	});
+	for (const name of [
+		"NODE_OPTIONS",
+		"PATH",
+		"LD_PRELOAD",
+		"DYLD_INSERT_LIBRARIES",
+		"BASH_ENV",
+		"ENV",
+		"PYTHONSTARTUP",
+		"GIT_SSH_COMMAND",
+		"NPM_CONFIG_USERCONFIG",
+		"HOME",
+		"TMPDIR",
+		"node_options",
+	]) {
+		await commands.get("env").handler(`set ${name}`, ctx);
+		assert.equal(notices.at(-1).level, "error");
+		assert.match(notices.at(-1).text, /⛔ 拒绝设置/);
+	}
+	assert.equal(prompted, false);
+	assert.equal(process.env.PATH, origPath);
+	assert.equal(globalThis.__piEnvInjectSet("NODE_OPTIONS", "--require /tmp/x.js"), false);
+	assert.equal(process.env.NODE_OPTIONS, undefined);
+	assert.equal(globalThis.__piEnvInjectSet("GITHUB_TOKEN", "ghp_allowed"), true);
+	assert.equal(process.env.GITHUB_TOKEN, "ghp_allowed");
+	globalThis.__piEnvInjectUnset("GITHUB_TOKEN");
+	assert.equal(process.env.GITHUB_TOKEN, undefined);
+});
+
 test("global hooks + tool_result redaction preserves structuredContent/details", async () => {
 	const { handlers } = makePi();
 	globalThis.__piEnvInjectSet("HOOK_TOKEN", "hooksecret123");
