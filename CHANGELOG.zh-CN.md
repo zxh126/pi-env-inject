@@ -4,6 +4,17 @@
 
 > 英文版：[CHANGELOG.md](CHANGELOG.md)
 
+## [1.0.3] - 2026-12-29
+
+### 变更
+
+- 与 `pi-qqbot` 统一危险变量黑名单：32 个精确名单 + 13 个前缀族（`LD_`、`DYLD_`、`BASH`、`SHELL`、`PATH`、`TMP`、`NODE_`、`PYTHON`、`PERL5`、`RUBY`、`LUA_`、`GIT_`、`NPM_CONFIG_`），完整覆盖两边原名单的并集。
+- 补充 `BASH_FUNC`、`BASHOPTS`、`PYTHONPATH`、`GIT_CONFIG_*`（由 `GIT_` 覆盖）等原先仅在 QQ 侧或需要精确列出的变量。
+
+### 测试
+
+- 扩充危险变量测试，覆盖 Shell、Python、Perl、Git 和 npm 前缀族。
+
 ## [1.0.2] - 2026-12-29
 
 ### 安全
