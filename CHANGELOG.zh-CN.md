@@ -4,6 +4,20 @@
 
 > 英文版：[CHANGELOG.md](CHANGELOG.md)
 
+## [1.0.1] - 2026-12-29
+
+### 修复
+
+- `/env unset VAR` 现在只移除本扩展注入的变量；如果变量在 `/env set` 之前已存在于 `process.env`，会恢复注入前的值，不再误删未托管的进程环境变量（如 `PATH`）。
+- `/env` 对未知子命令和多余参数返回用法错误，不再静默列出变量或忽略尾部参数。
+- `tool_result` 脱敏在结果没有变化时不再返回新的 `content` 数组（按 Pi 的处理器约定，这会导致工具 `structuredContent` 被丢弃）；现在只在确实有变化时返回部分 patch，并在替换 content 时保留/脱敏 `structuredContent`。
+- 脱敏除工具文本内容和 `fullOutputPath` 文件外，现在也覆盖 `structuredContent` 和 `details` 中的字符串（包括 edit 工具的 diff/patch）。
+- 注入变量表和原值表挂在 `globalThis` 上，扩展 `/reload` 后不会丢失已注入变量的 `/env list`、`/env unset` 与脱敏追踪。
+
+### 测试
+
+- 扩充单元测试：未知/多余参数、只移除托管变量并恢复原值、`structuredContent` 保留与脱敏、`details` diff 脱敏。
+
 ## [1.0.0] - 2026-12-29
 
 ### 新增

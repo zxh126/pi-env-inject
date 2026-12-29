@@ -19,16 +19,16 @@ A [Pi](https://github.com/earendil-works/pi-coding-agent) extension that injects
 | --- | --- |
 | `/env set VAR_NAME` | Opens a masked prompt and stores the value in `process.env` (memory only). Inline values such as `/env set VAR_NAME value` are rejected so plaintext does not enter command history. |
 | `/env list` | Lists injected variable names with masks (`•`), never values. |
-| `/env unset VAR_NAME` | Removes the variable from `process.env` and the in-memory table. |
+| `/env unset VAR_NAME` | Removes a variable injected by `/env` and restores its previous `process.env` value if it existed before injection. Variables not injected by `/env` are left untouched. Aliases: `/env rm`, `/env delete`. |
 
-`/env set` requires TUI mode. Variable names must match `[A-Za-z_][A-Za-z0-9_]*`. Values are trimmed at both ends; empty values are rejected.
+`/env set` requires TUI mode. Variable names must match `[A-Za-z_][A-Za-z0-9_]*`. Values are trimmed at both ends; empty values are rejected. Unknown subcommands and extra arguments return a usage error.
 
 ## How it works
 
 1. `/env set VAR_NAME` renders a custom `pi-tui` `Input` subclass whose `render()` only shows a label and `•` masks.
-2. On submit, the extension sets `process.env[VAR_NAME] = value` and records the value in an in-memory `Map`.
+2. On submit, the extension sets `process.env[VAR_NAME] = value`, records the value in an in-memory `Map`, and remembers the pre-existing value so `/env unset` can restore it. The store lives on `globalThis`, so its contents survive `/reload`.
 3. Pi's bash tool builds the child environment from `process.env`, so future commands see `$VAR_NAME` normally.
-4. A `tool_result` handler scans text results and `fullOutputPath` files for injected values and redacts them to `***`.
+4. A `tool_result` handler scans text results, `structuredContent`, `details` (including edit diffs/patches), and `fullOutputPath` files for injected values and redacts them to `***`. Unchanged results are returned untouched so `structuredContent` is never dropped.
 5. The extension does **not** override the `bash` tool, so it can coexist with extensions that do.
 
 ## Extension API

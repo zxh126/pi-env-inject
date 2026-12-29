@@ -73,6 +73,23 @@ test("/env list masks values and /env unset removes", async () => {
 	assert.match(notices.at(-1).text, /已移除 \$MY_TOKEN/);
 });
 
+test("/env unset only touches injected vars and restores previous value", async () => {
+	const { commands } = makePi();
+	const notices = [];
+	const ctx = makeCtx(notices);
+	process.env.PRE_EXISTING = "original";
+	process.env.UNMANAGED = "keep-me";
+	await commands.get("env").handler("set PRE_EXISTING", makeCtx(notices, async () => "replaced"));
+	assert.equal(process.env.PRE_EXISTING, "replaced");
+	await commands.get("env").handler("unset PRE_EXISTING", ctx);
+	assert.equal(process.env.PRE_EXISTING, "original");
+	await commands.get("env").handler("unset UNMANAGED", ctx);
+	assert.equal(process.env.UNMANAGED, "keep-me");
+	assert.match(notices.at(-1).text, /不是通过 \/env 注入/);
+	delete process.env.PRE_EXISTING;
+	delete process.env.UNMANAGED;
+});
+
 test("/env set rejects inline value and non-TUI", async () => {
 	const { commands } = makePi();
 	const notices = [];
@@ -84,20 +101,58 @@ test("/env set rejects inline value and non-TUI", async () => {
 	assert.match(notices.at(-1).text, /只能在交互式 TUI/);
 });
 
-test("global hooks + tool_result redaction", async () => {
+test("/env rejects unknown subcommand and extra args", async () => {
+	const { commands } = makePi();
+	const notices = [];
+	const ctx = makeCtx(notices);
+	await commands.get("env").handler("bogus", ctx);
+	assert.match(notices.at(-1).text, /用法: \/env/);
+	assert.equal(notices.at(-1).level, "error");
+	await commands.get("env").handler("list extra", ctx);
+	assert.match(notices.at(-1).text, /用法: \/env list/);
+	await commands.get("env").handler("unset FOO extra", ctx);
+	assert.match(notices.at(-1).text, /用法: \/env unset/);
+});
+
+test("global hooks + tool_result redaction preserves structuredContent/details", async () => {
 	const { handlers } = makePi();
 	globalThis.__piEnvInjectSet("HOOK_TOKEN", "hooksecret123");
 	assert.equal(process.env.HOOK_TOKEN, "hooksecret123");
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pi-env-inject-"));
 	const fullPath = path.join(dir, "out.txt");
 	fs.writeFileSync(fullPath, "token=hooksecret123\n", "utf8");
-	const result = await handlers.get("tool_result")({
+	const handler = handlers.get("tool_result");
+	const result = await handler({
 		toolName: "bash",
 		content: [{ type: "text", text: "HOOK_TOKEN=hooksecret123" }],
-		details: { fullOutputPath: fullPath },
+		structuredContent: { token: "hooksecret123", safe: 1 },
+		details: { fullOutputPath: fullPath, diff: "x=hooksecret123" },
 	});
 	assert.equal(result.content[0].text, "HOOK_TOKEN=***");
+	assert.deepEqual(result.structuredContent, { token: "***", safe: 1 });
+	assert.equal(result.details.diff, "x=***");
+	assert.equal(result.details.fullOutputPath, fullPath);
 	assert.equal(fs.readFileSync(fullPath, "utf8"), "token=***\n");
+
+	// No secret present: handler must not return a patch (would drop structuredContent).
+	const clean = await handler({
+		toolName: "bash",
+		content: [{ type: "text", text: "clean output" }],
+		structuredContent: { safe: 1 },
+	});
+	assert.equal(clean, undefined);
+
+	// Content clean but details/structuredContent contain secret: patch only those.
+	const detailsOnly = await handler({
+		toolName: "edit",
+		content: [{ type: "text", text: "ok" }],
+		structuredContent: { x: "hooksecret123" },
+		details: { diff: "hooksecret123" },
+	});
+	assert.equal(detailsOnly.content, undefined);
+	assert.deepEqual(detailsOnly.structuredContent, { x: "***" });
+	assert.equal(detailsOnly.details.diff, "***");
+
 	globalThis.__piEnvInjectUnset("HOOK_TOKEN");
 	assert.equal(process.env.HOOK_TOKEN, undefined);
 });

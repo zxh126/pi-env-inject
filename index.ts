@@ -4,7 +4,8 @@
  *
  * - `/env set VAR` opens a masked input prompt; the value is written to
  *   `process.env` and inherited by subsequent bash child processes.
- * - `/env list` shows names and masks only; `/env unset VAR` removes a var.
+ * - `/env list` shows names and masks only; `/env unset VAR` restores/removes a
+ *   variable managed by this extension.
  * - Values are held in memory only (never written to disk) and are redacted
  *   from tool results and `fullOutputPath` files as a best-effort guardrail.
  * - Exposes `globalThis.__piEnvInjectSet(name, value)` and
@@ -16,24 +17,53 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Input, truncateToWidth } from "@earendil-works/pi-tui";
 
-// Values entered via `/env` or the global hooks (memory only).
-const manualEnv = new Map<string, string>();
+interface EnvStore {
+	manual: Map<string, string>;
+	previous: Map<string, string>;
+}
 
 const globalHooks = globalThis as typeof globalThis & {
 	__piEnvInjectSet?: (name: string, value: string) => void;
 	__piEnvInjectUnset?: (name: string) => void;
+	__piEnvInjectStore?: EnvStore;
 };
 
+// Keep the store on globalThis so `/reload` (re-evaluating this module) does
+// not forget which process.env variables this extension owns/redacts.
+const store =
+	globalHooks.__piEnvInjectStore ??
+	(globalHooks.__piEnvInjectStore = { manual: new Map(), previous: new Map() });
+const manualEnv = store.manual;
+const previousEnv = store.previous;
+
+const ENV_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const USAGE = "用法: /env set VAR_NAME | /env unset VAR_NAME | /env list";
+
+function hasOwnEnv(name: string): boolean {
+	return Object.prototype.hasOwnProperty.call(process.env, name);
+}
+
 function setEnvVar(name: string, value: string): void {
+	if (!manualEnv.has(name)) {
+		// Remember the pre-existing value so `/env unset` can restore it instead
+		// of permanently clobbering e.g. PATH or a parent-shell variable.
+		if (hasOwnEnv(name)) previousEnv.set(name, process.env[name] ?? "");
+		else previousEnv.delete(name);
+	}
 	process.env[name] = value;
 	manualEnv.set(name, value);
 }
 
 function unsetEnvVar(name: string): boolean {
-	const hadManual = manualEnv.delete(name);
-	const hadProcess = Object.prototype.hasOwnProperty.call(process.env, name);
-	delete process.env[name];
-	return hadManual || hadProcess;
+	if (!manualEnv.has(name)) return false;
+	manualEnv.delete(name);
+	if (previousEnv.has(name)) {
+		process.env[name] = previousEnv.get(name) ?? "";
+		previousEnv.delete(name);
+	} else {
+		delete process.env[name];
+	}
+	return true;
 }
 
 globalHooks.__piEnvInjectSet = setEnvVar;
@@ -83,6 +113,37 @@ function redactText(text: string, secrets: string[]): string {
 	return out;
 }
 
+/** Recursively redact string leaves in JSON-like values (structuredContent/details). */
+function redactJson(value: unknown, secrets: string[], seen = new WeakSet<object>()): { value: unknown; changed: boolean } {
+	if (typeof value === "string") {
+		const next = redactText(value, secrets);
+		return { value: next, changed: next !== value };
+	}
+	if (value === null || typeof value !== "object") return { value, changed: false };
+	if (seen.has(value as object)) return { value, changed: false };
+	seen.add(value as object);
+
+	if (Array.isArray(value)) {
+		let changed = false;
+		const next = value.map((item) => {
+			const result = redactJson(item, secrets, seen);
+			if (result.changed) changed = true;
+			return result.value;
+		});
+		return { value: changed ? next : value, changed };
+	}
+
+	const obj = value as Record<string, unknown>;
+	let changed = false;
+	const next: Record<string, unknown> = {};
+	for (const [key, item] of Object.entries(obj)) {
+		const result = redactJson(item, secrets, seen);
+		next[key] = result.value;
+		if (result.changed) changed = true;
+	}
+	return { value: changed ? next : value, changed };
+}
+
 function redactFile(filePath: string, secrets: string[]): void {
 	try {
 		if (!existsSync(filePath)) return;
@@ -101,15 +162,42 @@ export default function (pi: ExtensionAPI) {
 		if (values.length === 0) return;
 		const secrets = redactValues(values);
 		if (secrets.length === 0) return;
+
+		let contentChanged = false;
 		const content = event.content?.map((item) => {
-			if (item.type === "text") {
-				return { ...item, text: redactText(item.text, secrets) };
-			}
-			return item;
+			if (item.type !== "text") return item;
+			const text = redactText(item.text, secrets);
+			if (text === item.text) return item;
+			contentChanged = true;
+			return { ...item, text };
 		});
+
 		const fullPath = (event.details as { fullOutputPath?: string } | undefined)?.fullOutputPath;
 		if (fullPath) redactFile(fullPath, secrets);
-		if (content) return { content };
+
+		const patch: {
+			content?: typeof event.content;
+			structuredContent?: typeof event.structuredContent;
+			details?: unknown;
+		} = {};
+
+		if (contentChanged && content) patch.content = content;
+
+		// Replacing `content` without returning `structuredContent` drops it, so
+		// preserve/redact structuredContent whenever content changes too.
+		if (event.structuredContent !== undefined) {
+			const structured = redactJson(event.structuredContent, secrets);
+			if (contentChanged || structured.changed) {
+				patch.structuredContent = structured.value as typeof event.structuredContent;
+			}
+		}
+
+		if (event.details !== undefined && typeof event.details === "object" && event.details !== null) {
+			const details = redactJson(event.details, secrets);
+			if (details.changed) patch.details = details.value;
+		}
+
+		if (Object.keys(patch).length > 0) return patch;
 	});
 
 	pi.registerCommand("env", {
@@ -121,13 +209,14 @@ export default function (pi: ExtensionAPI) {
 			return items.length > 0 ? items : null;
 		},
 		handler: async (args, ctx) => {
-			const parts = args.trim().split(/\s+/).filter(Boolean);
+			const trimmed = args.trim();
+			const parts = trimmed ? trimmed.split(/\s+/).filter(Boolean) : [];
 			const sub = (parts[0] ?? "list").toLowerCase();
 
 			if (sub === "set") {
 				const name = parts[1];
-				if (!name || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
-					ctx.ui.notify("用法: /env set VAR_NAME（变量名需符合 [A-Za-z_][A-Za-z0-9_]*）", "error");
+				if (!name || !ENV_NAME_RE.test(name)) {
+					ctx.ui.notify(`用法: /env set VAR_NAME（变量名需符合 [A-Za-z_][A-Za-z0-9_]*）`, "error");
 					return;
 				}
 				if (parts.length > 2) {
@@ -152,21 +241,37 @@ export default function (pi: ExtensionAPI) {
 
 			if (sub === "unset" || sub === "rm" || sub === "delete") {
 				const name = parts[1];
-				if (!name) {
+				if (!name || !ENV_NAME_RE.test(name) || parts.length !== 2) {
 					ctx.ui.notify("用法: /env unset VAR_NAME", "error");
 					return;
 				}
-				const existed = unsetEnvVar(name);
-				ctx.ui.notify(existed ? `已移除 $${name}` : `$${name} 当前未设置`, "info");
+				if (!unsetEnvVar(name)) {
+					ctx.ui.notify(
+						hasOwnEnv(name)
+							? `$${name} 存在于 process.env，但不是通过 /env 注入的，未删除`
+							: `$${name} 当前未设置`,
+						"info",
+					);
+					return;
+				}
+				ctx.ui.notify(`已移除 $${name}`, "info");
 				return;
 			}
 
-			// list / default
-			const lines: string[] = [];
-			for (const [name, value] of manualEnv) {
-				lines.push(`$${name}  ${"•".repeat(Math.min(value.length, 16))}  [manual]`);
+			if (sub === "list") {
+				if (parts.length > 1) {
+					ctx.ui.notify("用法: /env list", "error");
+					return;
+				}
+				const lines: string[] = [];
+				for (const [name, value] of manualEnv) {
+					lines.push(`$${name}  ${"•".repeat(Math.min(value.length, 16))}  [manual]`);
+				}
+				ctx.ui.notify(lines.length === 0 ? "当前没有通过 /env 注入的环境变量" : lines.join("\n"), "info");
+				return;
 			}
-			ctx.ui.notify(lines.length === 0 ? "当前没有通过 /env 注入的环境变量" : lines.join("\n"), "info");
+
+			ctx.ui.notify(USAGE, "error");
 		},
 	});
 }

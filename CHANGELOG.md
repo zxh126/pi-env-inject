@@ -4,6 +4,20 @@ All notable changes to `pi-env-inject` are documented in this file. The format f
 
 > Chinese changelog: [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)
 
+## [1.0.1] - 2026-12-29
+
+### Fixed
+
+- `/env unset VAR` now only removes variables managed by this extension and restores the pre-injection `process.env` value if the variable existed before `/env set`; it no longer deletes unmanaged process env vars (e.g. `PATH`).
+- `/env` now rejects unknown subcommands and extra arguments with a usage error instead of silently listing variables or ignoring trailing args.
+- `tool_result` redaction no longer returns a replacement `content` array when nothing changed (which dropped tool `structuredContent` per Pi's handler contract); it now returns partial patches only when something actually changed, and preserves/redacts `structuredContent` when content is replaced.
+- Redaction now also covers `structuredContent` and `details` strings (including edit tool diffs/patches) in addition to tool text content and `fullOutputPath` files.
+- The injected-variable store and previous-value map are kept on `globalThis`, so `/reload` of the extension no longer loses track of already-injected variables for `/env list`, `/env unset`, or redaction.
+
+### Tests
+
+- Expanded unit tests for unknown/extra arguments, managed-only unset with previous-value restoration, `structuredContent` preservation/redaction, and `details` diff redaction.
+
 ## [1.0.0] - 2026-12-29
 
 ### Added

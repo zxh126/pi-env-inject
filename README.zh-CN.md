@@ -19,16 +19,16 @@
 | --- | --- |
 | `/env set VAR_NAME` | 弹出掩码输入框，把值写入 `process.env`（仅内存）。不接受 `/env set VAR_NAME value` 这种把值写在命令参数里的形式，避免明文进入历史。 |
 | `/env list` | 列出已注入的变量名和掩码（`•`），不显示值。 |
-| `/env unset VAR_NAME` | 从 `process.env` 和内存表中移除变量。 |
+| `/env unset VAR_NAME` | 只移除通过 `/env` 注入的变量；如果该变量注入前已存在于 `process.env`，会恢复原值；不是 `/env` 注入的变量不会被删除。别名：`/env rm`、`/env delete`。 |
 
-`/env set` 仅支持 TUI 模式。变量名必须符合 `[A-Za-z_][A-Za-z0-9_]*`；值会去掉首尾空白，空值会被拒绝。
+`/env set` 仅支持 TUI 模式。变量名必须符合 `[A-Za-z_][A-Za-z0-9_]*`；值会去掉首尾空白，空值会被拒绝。未知子命令或多余参数会返回用法错误。
 
 ## 工作原理
 
 1. `/env set VAR_NAME` 渲染一个自定义的 `pi-tui` `Input` 子类，其 `render()` 只显示标签和 `•` 掩码。
-2. 提交时把值写入 `process.env[VAR_NAME]`，并记录到内存 `Map`。
+2. 提交时把值写入 `process.env[VAR_NAME]`，记录到内存 `Map`，同时记住注入前的原值，供 `/env unset` 恢复。存储挂在 `globalThis` 上，因此 `/reload` 后仍保留。
 3. Pi 的 bash 工具从 `process.env` 构建子进程环境，因此后续命令可以直接读取 `$VAR_NAME`。
-4. `tool_result` 处理器扫描文本结果和 `fullOutputPath` 文件，将注入值替换为 `***`。
+4. `tool_result` 处理器扫描文本结果、`structuredContent`、`details`（包括 edit 的 diff/patch）和 `fullOutputPath` 文件，将注入值替换为 `***`；结果没有变化时不返回 patch，避免丢弃 `structuredContent`。
 5. 本扩展**不覆盖** `bash` 工具，因此可以与其他覆盖 bash 的扩展共存。
 
 ## 供其他扩展调用的接口
