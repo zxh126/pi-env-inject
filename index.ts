@@ -46,60 +46,25 @@ const USAGE = "用法: /env set VAR_NAME | /env unset VAR_NAME | /env list";
  * later subprocesses (bash tool, git, node, python, ...), so reject them.
  */
 const BLOCKED_ENV_NAMES = new Set<string>([
-	// Node.js
-	"NODE_OPTIONS",
-	"NODE_PATH",
-	"NODE_EXTRA_CA_CERTS",
-	"NODE_TLS_REJECT_UNAUTHORIZED",
-	"NODE_REPL_EXTERNAL_MODULE",
-	// Shells / command lookup
-	"PATH",
-	"PATHEXT",
+	// Shells / command lookup (PATH, SHELL, TMP families are prefix-matched below)
 	"HOME",
-	"SHELL",
 	"USER",
 	"LOGNAME",
 	"PWD",
 	"OLDPWD",
 	"CDPATH",
-	"TMPDIR",
-	"TMP",
-	"TEMP",
 	"IFS",
 	"PS4",
-	"BASH_ENV",
 	"ENV",
-	"BASHOPTS",
-	"SHELLOPTS",
 	"PROMPT_COMMAND",
 	"ZDOTDIR",
-	// Interpreters / runtimes
-	"PERL5OPT",
-	"PERL5LIB",
-	"PERL5DB",
-	"RUBYOPT",
-	"RUBYLIB",
-	"LUA_INIT",
-	"LUA_PATH",
-	"LUA_CPATH",
+	"TEMP",
+	// Interpreters / runtimes without a common prefix
 	"JAVA_TOOL_OPTIONS",
 	"_JAVA_OPTIONS",
 	"JDK_JAVA_OPTIONS",
 	"CLASSPATH",
-	// git / ssh / pager / editor
-	"GIT_SSH",
-	"GIT_SSH_COMMAND",
-	"GIT_EXEC_PATH",
-	"GIT_ASKPASS",
-	"GIT_PROXY_COMMAND",
-	"GIT_PAGER",
-	"GIT_EDITOR",
-	"GIT_SEQUENCE_EDITOR",
-	"GIT_EXTERNAL_DIFF",
-	"GIT_CONFIG",
-	"GIT_CONFIG_GLOBAL",
-	"GIT_CONFIG_SYSTEM",
-	"GIT_CONFIG_NOSYSTEM",
+	// ssh / pager / editor
 	"SSH_ASKPASS",
 	"SSH_AUTH_SOCK",
 	"PAGER",
@@ -119,18 +84,28 @@ const BLOCKED_ENV_NAMES = new Set<string>([
 	"WINDIR",
 ]);
 const BLOCKED_ENV_PREFIXES = [
-	/^LD_/, // Linux dynamic linker (LD_PRELOAD, LD_LIBRARY_PATH, LD_AUDIT, ...)
-	/^DYLD_/, // macOS dynamic linker (DYLD_INSERT_LIBRARIES, ...)
-	/^BASH_FUNC_/,
-	/^PYTHON/, // PYTHONSTARTUP, PYTHONPATH, PYTHONHOME, ...
-	/^PERL5_/,
-	/^GIT_CONFIG_/,
-	/^NPM_CONFIG_/,
+	// Linux / macOS dynamic linker
+	"LD_",
+	"DYLD_",
+	// Shells / command lookup
+	"BASH", // BASH_ENV, BASHOPTS, BASH_FUNC, BASH_FUNC_*
+	"SHELL", // SHELL, SHELLOPTS
+	"PATH", // PATH, PATHEXT
+	"TMP", // TMP, TMPDIR
+	// Interpreters / runtimes
+	"NODE_", // NODE_OPTIONS, NODE_PATH, NODE_EXTRA_CA_CERTS, ...
+	"PYTHON", // PYTHONSTARTUP, PYTHONPATH, PYTHONHOME, ...
+	"PERL5", // PERL5OPT, PERL5LIB, PERL5DB
+	"RUBY", // RUBYOPT, RUBYLIB
+	"LUA_", // LUA_INIT, LUA_PATH, LUA_CPATH
+	// git / npm
+	"GIT_", // GIT_SSH*, GIT_CONFIG*, GIT_PAGER, GIT_EDITOR, ...
+	"NPM_CONFIG_",
 ];
 
 function blockedEnvReason(name: string): string | null {
 	const upper = name.toUpperCase();
-	if (BLOCKED_ENV_NAMES.has(upper) || BLOCKED_ENV_PREFIXES.some((re) => re.test(upper))) {
+	if (BLOCKED_ENV_NAMES.has(upper) || BLOCKED_ENV_PREFIXES.some((prefix) => upper.startsWith(prefix))) {
 		return "该变量会影响 Pi 及子进程的启动、动态库加载或命令执行（如 NODE_OPTIONS、PATH、LD_*、DYLD_*、BASH_ENV、ENV、PYTHONSTARTUP）";
 	}
 	return null;
