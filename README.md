@@ -4,6 +4,9 @@
 
 A [Pi](https://github.com/earendil-works/pi-coding-agent) extension that injects environment variables into Pi's `process.env` from the TUI without exposing their values to the LLM, the conversation transcript, or shell history.
 
+> **Primary repository:** https://github.com/zxh126/pi-env-inject  
+> **Backup mirror:** https://gitee.com/zxh126/pi-env-inject
+
 ## Features
 
 - **Masked secret prompt**: `/env set VAR_NAME` opens a masked input box; the value is only stored in `process.env` and in memory.
