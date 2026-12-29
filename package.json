@@ -1,0 +1,45 @@
+{
+  "name": "pi-env-inject",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Inject secrets into Pi's process environment from the TUI without exposing values to the LLM",
+  "license": "MIT",
+  "keywords": [
+    "pi-package",
+    "pi",
+    "env",
+    "secret",
+    "redaction"
+  ],
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
+  "scripts": {
+    "test": "node test/env.test.mjs"
+  },
+  "files": [
+    "index.ts",
+    "README.md",
+    "README.zh-CN.md",
+    "CHANGELOG.md",
+    "CHANGELOG.zh-CN.md",
+    "LICENSE"
+  ],
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*"
+  },
+  "devDependencies": {
+    "jiti": "^2.6.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zxh126/pi-env-inject.git"
+  },
+  "homepage": "https://github.com/zxh126/pi-env-inject#readme",
+  "bugs": {
+    "url": "https://github.com/zxh126/pi-env-inject/issues"
+  }
+}
