@@ -26,6 +26,8 @@ A [Pi](https://github.com/earendil-works/pi-coding-agent) extension that injects
 
 `/env set` requires TUI mode. Variable names must match `[A-Za-z_][A-Za-z0-9_]*`. Values are trimmed at both ends; empty values are rejected. Unknown subcommands and extra arguments return a usage error.
 
+Subprocess-affecting variables are rejected with an error notification before prompting for a value: `NODE_OPTIONS`, `NODE_PATH`, `PATH`, `HOME`, `BASH_ENV`, `ENV`, `IFS`, `ZDOTDIR`, `GCONV_PATH`, and prefixes `LD_*`, `DYLD_*`, `PYTHON*`, `PERL5_*`, `GIT_CONFIG_*`, `NPM_CONFIG_*`, plus other interpreter/Git/SSH/editor startup variables. The extension is intended for credentials/API keys only; the `__piEnvInjectSet` hook also returns `false` for rejected names.
+
 ## How it works
 
 1. `/env set VAR_NAME` renders a custom `pi-tui` `Input` subclass whose `render()` only shows a label and `•` masks.
@@ -77,7 +79,7 @@ Once published to npm, install with `pi install npm:pi-env-inject`; or install f
 npm test
 ```
 
-Tests use `jiti` to load the TypeScript extension and mock Pi's extension API, covering masked input, `process.env` injection, list/unset, inline-value rejection, non-TUI guard, global hooks, and output redaction.
+Tests use `jiti` to load the TypeScript extension and mock Pi's extension API, covering masked input, `process.env` injection, list/unset, inline-value rejection, dangerous-variable rejection, non-TUI guard, global hooks, and output redaction.
 
 ## Changelog
 
