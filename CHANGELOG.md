@@ -4,6 +4,17 @@ All notable changes to `pi-env-inject` are documented in this file. The format f
 
 > Chinese changelog: [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)
 
+## [1.0.2] - 2026-12-29
+
+### Security
+
+- `/env set` now rejects environment variables that affect how Pi and its child processes start up, load libraries, or execute commands (e.g. `NODE_OPTIONS`, `NODE_PATH`, `PATH`, `HOME`, `LD_*`, `DYLD_*`, `BASH_ENV`, `ENV`, `ZDOTDIR`, `PYTHON*`, `PERL5_*`, `GIT_CONFIG_*`, `NPM_CONFIG_*`, `GIT_SSH_COMMAND`, `PAGER`, `EDITOR`), with an error notification, before prompting for a value.
+- Global `__piEnvInjectSet(name, value)` hook now enforces the same validation and returns `false` for rejected/invalid names.
+
+### Tests
+
+- Added coverage for dangerous variable rejection (TUI command and global hook) while confirming normal credential variables still work.
+
 ## [1.0.1] - 2026-12-29
 
 ### Fixed
