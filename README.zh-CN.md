@@ -4,6 +4,9 @@
 
 一个 [Pi](https://github.com/earendil-works/pi-coding-agent) 扩展：在 TUI 中把环境变量注入当前 Pi 进程的 `process.env`，同时避免变量值进入模型上下文、会话记录或 shell 历史。
 
+> **主仓库：** https://github.com/zxh126/pi-env-inject  
+> **备用仓库：** https://gitee.com/zxh126/pi-env-inject
+
 ## 功能
 
 - **掩码输入机密**：`/env set VAR_NAME` 弹出密码输入框，值只写入 `process.env` 和内存。
