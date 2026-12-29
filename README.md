@@ -26,7 +26,7 @@ A [Pi](https://github.com/earendil-works/pi-coding-agent) extension that injects
 
 `/env set` requires TUI mode. Variable names must match `[A-Za-z_][A-Za-z0-9_]*`. Values are trimmed at both ends; empty values are rejected. Unknown subcommands and extra arguments return a usage error.
 
-Subprocess-affecting variables are rejected with an error notification before prompting for a value: `NODE_OPTIONS`, `NODE_PATH`, `PATH`, `HOME`, `BASH_ENV`, `ENV`, `IFS`, `ZDOTDIR`, `GCONV_PATH`, and prefixes `LD_*`, `DYLD_*`, `PYTHON*`, `PERL5_*`, `GIT_CONFIG_*`, `NPM_CONFIG_*`, plus other interpreter/Git/SSH/editor startup variables. The extension is intended for credentials/API keys only; the `__piEnvInjectSet` hook also returns `false` for rejected names.
+Subprocess-affecting variables are rejected with an error notification before prompting for a value. Matching is case-insensitive: exact names cover shell/system/editor/SSH variables (e.g. `HOME`, `ENV`, `IFS`, `ZDOTDIR`, `JAVA_TOOL_OPTIONS`, `EDITOR`, `PAGER`, `GCONV_PATH`), and prefixes cover families `LD_`, `DYLD_`, `BASH`, `SHELL`, `PATH`, `TMP`, `NODE_`, `PYTHON`, `PERL5`, `RUBY`, `LUA_`, `GIT_`, `NPM_CONFIG_`. The extension is intended for credentials/API keys only; the `__piEnvInjectSet` hook also returns `false` for rejected names.
 
 ## How it works
 
