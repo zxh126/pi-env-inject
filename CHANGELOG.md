@@ -4,6 +4,17 @@ All notable changes to `pi-env-inject` are documented in this file. The format f
 
 > Chinese changelog: [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)
 
+## [1.0.3] - 2026-12-29
+
+### Changed
+
+- Unified the dangerous-variable blacklist with `pi-qqbot`: exact names (32) plus prefix families (13: `LD_`, `DYLD_`, `BASH`, `SHELL`, `PATH`, `TMP`, `NODE_`, `PYTHON`, `PERL5`, `RUBY`, `LUA_`, `GIT_`, `NPM_CONFIG_`), covering the full union of both previous lists.
+- Added `BASH_FUNC`, `BASHOPTS`, `PYTHONPATH`, `GIT_CONFIG_*` (via `GIT_`), and other previously QQ-only entries to the shared rules.
+
+### Tests
+
+- Expanded dangerous-variable coverage for shell, Python, Perl, Git and npm families.
+
 ## [1.0.2] - 2026-12-29
 
 ### Security
