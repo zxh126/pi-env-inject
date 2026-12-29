@@ -4,6 +4,17 @@
 
 > 英文版：[CHANGELOG.md](CHANGELOG.md)
 
+## [1.0.2] - 2026-12-29
+
+### 安全
+
+- `/env set` 现在会在弹出密码框前拒绝会影响 Pi 及子进程启动、动态库加载或命令执行的变量（如 `NODE_OPTIONS`、`NODE_PATH`、`PATH`、`HOME`、`LD_*`、`DYLD_*`、`BASH_ENV`、`ENV`、`ZDOTDIR`、`PYTHON*`、`PERL5_*`、`GIT_CONFIG_*`、`NPM_CONFIG_*`、`GIT_SSH_COMMAND`、`PAGER`、`EDITOR`），并给出错误提示。
+- 全局钩子 `__piEnvInjectSet(name, value)` 执行相同校验，对拒绝或非法的变量名返回 `false`。
+
+### 测试
+
+- 新增危险变量拒绝测试（TUI 命令与全局钩子），并确认普通凭据变量仍可正常注入。
+
 ## [1.0.1] - 2026-12-29
 
 ### 修复
