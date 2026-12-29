@@ -26,6 +26,8 @@
 
 `/env set` 仅支持 TUI 模式。变量名必须符合 `[A-Za-z_][A-Za-z0-9_]*`；值会去掉首尾空白，空值会被拒绝。未知子命令或多余参数会返回用法错误。
 
+会影响宿主 Pi 及子进程启动/执行的变量会在弹出密码框前直接拒绝并提示：`NODE_OPTIONS`、`NODE_PATH`、`PATH`、`HOME`、`BASH_ENV`、`ENV`、`IFS`、`ZDOTDIR`、`GCONV_PATH`，以及 `LD_*`、`DYLD_*`、`PYTHON*`、`PERL5_*`、`GIT_CONFIG_*`、`NPM_CONFIG_*` 前缀和常见解释器/Git/SSH/编辑器启动变量。本扩展只面向凭据/API key 注入；全局钩子 `__piEnvInjectSet` 对拒绝的变量名也会返回 `false`。
+
 ## 工作原理
 
 1. `/env set VAR_NAME` 渲染一个自定义的 `pi-tui` `Input` 子类，其 `render()` 只显示标签和 `•` 掩码。
